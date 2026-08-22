@@ -1,16 +1,16 @@
 'use strict';
 
 /**
- * Simulates multi-region replication of a committed ledger block. Once the
- * Raft cluster, compiler, and committee have all agreed, and the block has
- * been written to the ledger, the resulting boolean is still not
- * considered "globally consistent" until it has been independently
- * propagated to and acknowledged by three simulated regions.
+ * Simulates Smart Order Routing of a committed fill across execution
+ * venues. Once the OMS cluster, order translator, and risk committee have
+ * all agreed, and the fill has been written to the blotter, the position
+ * is still not considered "settled" until it has been independently
+ * acknowledged by every venue it was routed to.
  */
 
 const { EventEmitter } = require('events');
 
-const REGIONS = ['us-east-1', 'eu-west-1', 'ap-southeast-2'];
+const REGIONS = ['NASDAQ', 'NYSE-ARCA', 'IEX'];
 
 class ReplicationMesh extends EventEmitter {
   constructor({ latencyRangeMs = [300, 1800], laggingChance = 0.15 } = {}) {
@@ -20,9 +20,9 @@ class ReplicationMesh extends EventEmitter {
   }
 
   async replicate(block) {
-    this.emit('log', `[replication] propagating block #${block.index} to ${REGIONS.length} regions...`);
+    this.emit('log', `[sor] routing fill #${block.index} to ${REGIONS.length} venues...`);
     const results = await Promise.all(REGIONS.map((region) => this._replicateToRegion(region, block)));
-    this.emit('log', `[replication] block #${block.index} is now globally consistent`);
+    this.emit('log', `[sor] fill #${block.index} settled across all venues`);
     return results;
   }
 
@@ -32,12 +32,12 @@ class ReplicationMesh extends EventEmitter {
     let lagged = false;
     if (Math.random() < this.laggingChance) {
       const extra = Math.round(min + Math.random() * (max - min));
-      this.emit('log', `[replication] ${region} lagging on block #${block.index}, retrying (+${extra}ms)`);
+      this.emit('log', `[sor] ${region} lagging on fill #${block.index}, retrying (+${extra}ms)`);
       latencyMs += extra;
       lagged = true;
     }
     await new Promise((r) => setTimeout(r, latencyMs));
-    this.emit('log', `[replication] ${region} acknowledged block #${block.index} (${latencyMs}ms)`);
+    this.emit('log', `[sor] ${region} confirmed fill #${block.index} (${latencyMs}ms)`);
     return { region, latencyMs, lagged };
   }
 }

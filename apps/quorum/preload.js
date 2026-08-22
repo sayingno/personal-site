@@ -12,4 +12,5 @@ contextBridge.exposeInMainWorld('quorum', {
   reconfigureCommittee: (config) => ipcRenderer.invoke('quorum:reconfigure-committee', config),
   onLog: (cb) => ipcRenderer.on('quorum:log', (_event, line) => cb(line)),
   onProgress: (cb) => ipcRenderer.on('quorum:progress', (_event, payload) => cb(payload)),
+  onTick: (cb) => ipcRenderer.on('quorum:tick', (_event, tick) => cb(tick)),
 });

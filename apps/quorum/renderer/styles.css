@@ -39,6 +39,19 @@ body {
 .tagline { margin: 0; color: var(--text-dim); font-size: 11px; }
 
 .topbar-right { display: flex; align-items: center; gap: 10px; }
+.ticker {
+  font-variant-numeric: tabular-nums;
+  font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 13px;
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 12px;
+  min-width: 120px;
+  text-align: right;
+}
+.ticker .up { color: var(--good); }
+.ticker .down { color: var(--bad); }
 .pill {
   background: var(--panel-2);
   border: 1px solid var(--border);
@@ -123,6 +136,13 @@ main {
 .switch:disabled { opacity: 0.6; cursor: wait; }
 
 .switch-label { font-size: 13px; letter-spacing: 0.05em; }
+.pnl-row {
+  display: flex; gap: 18px; font-size: 11px; color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+.pnl-value { color: var(--text); font-weight: 600; margin-left: 4px; }
+.pnl-value.positive { color: var(--good); }
+.pnl-value.negative { color: var(--bad); }
 .switch-status { color: var(--text-dim); font-size: 11px; text-align: center; min-height: 2.5em; }
 
 .detail-panel { display: flex; flex-direction: column; min-height: 0; }
@@ -177,6 +197,17 @@ main {
 .sev-SEV-3 { background: rgba(244,183,64,0.15); color: var(--warn); }
 .sev-SEV-4 { background: rgba(124,134,154,0.15); color: var(--text-dim); }
 .incident .incident-time { color: var(--text-dim); font-size: 10px; flex-shrink: 0; }
+
+.fix-list { display: flex; flex-direction: column; gap: 6px; }
+.fix-msg {
+  background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px;
+  padding: 8px 12px; font-family: 'SF Mono', Menlo, Consolas, monospace;
+  font-size: 11px; word-break: break-all; display: flex; gap: 10px; align-items: baseline;
+}
+.fix-msg .fix-dir { flex-shrink: 0; font-weight: 700; }
+.fix-msg .fix-dir.out { color: var(--accent); }
+.fix-msg .fix-dir.in { color: var(--good); }
+.fix-msg .fix-time { color: var(--text-dim); flex-shrink: 0; font-size: 10px; }
 
 .ledger-toolbar { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
 .ledger-toolbar button {

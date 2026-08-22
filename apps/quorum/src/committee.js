@@ -1,12 +1,13 @@
 'use strict';
 
 /**
- * A Byzantine fault-tolerant ratification committee. Even after the Raft
- * cluster has reached consensus and the compiler has produced a result,
- * that result still isn't trusted enough to reach the switch on your
- * screen -- it must first be ratified by a committee of agents tolerant of
- * up to `faultTolerance` faulty/dishonest members, requiring at least
- * 2f + 1 YES votes (standard BFT quorum) before it may be committed.
+ * A Byzantine fault-tolerant risk committee. Even after the OMS cluster
+ * has reached consensus and the order translator has produced a fill
+ * instruction, that fill still isn't trusted enough to reach the position
+ * on your screen -- it must first be ratified by a committee of risk
+ * officers tolerant of up to `faultTolerance` faulty/dishonest members,
+ * requiring at least 2f + 1 YES votes (standard BFT quorum) before it may
+ * be booked.
  */
 
 const { EventEmitter } = require('events');
@@ -24,9 +25,9 @@ class Committee extends EventEmitter {
     return 2 * this.faultTolerance + 1;
   }
 
-  /** Convenes the committee to vote on ratifying `proposal`. */
+  /** Convenes the risk committee to vote on ratifying `proposal`. */
   async convene(proposal) {
-    this.emit('log', `[committee] convening ${this.agentCount} agents (f=${this.faultTolerance}, need ${this.requiredYesVotes} YES) to ratify: ${JSON.stringify(proposal)}`);
+    this.emit('log', `[risk-committee] convening ${this.agentCount} risk officers (f=${this.faultTolerance}, need ${this.requiredYesVotes} YES) to ratify: ${JSON.stringify(proposal)}`);
     const [min, max] = this.latencyRangeMs;
     const votes = await Promise.all(
       Array.from({ length: this.agentCount }, (_, i) => {
@@ -38,15 +39,15 @@ class Committee extends EventEmitter {
             if (isDesignatedUnreliable && Math.random() < this.byzantineMisbehaveChance) {
               vote = Math.random() < 0.5 ? 'NO' : 'ABSTAIN';
             }
-            this.emit('log', `[committee] agent-${i} votes ${vote} (${latencyMs}ms)`);
-            resolve({ agent: `agent-${i}`, vote, latencyMs });
+            this.emit('log', `[risk-committee] risk-officer-${i} votes ${vote} (${latencyMs}ms)`);
+            resolve({ agent: `risk-officer-${i}`, vote, latencyMs });
           }, latencyMs);
         });
       })
     );
     const yesCount = votes.filter((v) => v.vote === 'YES').length;
     const passed = yesCount >= this.requiredYesVotes;
-    this.emit('log', `[committee] tally: ${yesCount}/${this.agentCount} YES (required ${this.requiredYesVotes}) -> ${passed ? 'RATIFIED' : 'REJECTED'}`);
+    this.emit('log', `[risk-committee] tally: ${yesCount}/${this.agentCount} YES (required ${this.requiredYesVotes}) -> ${passed ? 'RATIFIED' : 'REJECTED'}`);
     return { votes, yesCount, required: this.requiredYesVotes, passed };
   }
 }

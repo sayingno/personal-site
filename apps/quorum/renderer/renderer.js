@@ -6,9 +6,15 @@ const switchStatus = document.getElementById('switch-status');
 const leaderPill = document.getElementById('leader-pill');
 const auditLog = document.getElementById('audit-log');
 const clusterRows = document.getElementById('cluster-rows');
+const tickerEl = document.getElementById('ticker');
+const pnlRealizedEl = document.getElementById('pnl-realized');
+const pnlUnrealizedEl = document.getElementById('pnl-unrealized');
 
 let cooldownTimer = null;
 let tosAccepted = false;
+let lastPrice = null;
+let latestPrice = null;
+let currentPosition = { side: 'FLAT', entryPrice: null, realizedPnl: 0, qty: 1 };
 
 function appendLog(text, cls = '') {
   const line = document.createElement('div');
@@ -34,6 +40,43 @@ function formatUsd(n) {
   return `$${n.toFixed(8)}`;
 }
 
+function formatPnl(n) {
+  const sign = n > 0 ? '+' : '';
+  return `${sign}$${n.toFixed(2)}`;
+}
+
+function pnlClass(n) {
+  return n > 0 ? 'positive' : n < 0 ? 'negative' : '';
+}
+
+function renderUnrealized() {
+  const unrealized =
+    currentPosition.side === 'LONG' && latestPrice != null
+      ? Math.round((latestPrice - currentPosition.entryPrice) * currentPosition.qty * 100) / 100
+      : 0;
+  pnlUnrealizedEl.textContent = formatPnl(unrealized);
+  pnlUnrealizedEl.className = `pnl-value ${pnlClass(unrealized)}`;
+}
+
+function renderPosition(position) {
+  currentPosition = position;
+  const label = position.side === 'LONG' ? `LONG 1 ${position.symbol}` : 'FLAT';
+  switchValue.textContent = label;
+  switchBtn.setAttribute('aria-pressed', String(position.side === 'LONG'));
+  pnlRealizedEl.textContent = formatPnl(position.realizedPnl);
+  pnlRealizedEl.className = `pnl-value ${pnlClass(position.realizedPnl)}`;
+  renderUnrealized();
+}
+
+function renderTicker(symbol, price) {
+  latestPrice = price;
+  const arrowCls = lastPrice == null ? '' : price > lastPrice ? 'up' : price < lastPrice ? 'down' : '';
+  const arrow = arrowCls === 'up' ? '▲' : arrowCls === 'down' ? '▼' : '·';
+  tickerEl.innerHTML = `${symbol} $${price.toFixed(2)} <span class="${arrowCls}">${arrow}</span>`;
+  lastPrice = price;
+  renderUnrealized();
+}
+
 function updateSwitchInteractivity() {
   const cooldownActive = !!cooldownTimer;
   switchBtn.disabled = !tosAccepted || cooldownActive;
@@ -50,7 +93,7 @@ function startCooldown(remainingMs) {
       updateSwitchInteractivity();
       return;
     }
-    switchStatus.textContent = `Cooldown: ${Math.ceil(remaining / 1000)}s remaining (state-oscillation prevention, ref INC-2024-0417)`;
+    switchStatus.textContent = `Wash-trade cooldown: ${Math.ceil(remaining / 1000)}s remaining (ref INC-2024-0417)`;
     remaining -= 1000;
   };
   cooldownTimer = setInterval(tick, 1000);
@@ -97,14 +140,28 @@ function renderCommittee(detail) {
 }
 
 function renderRegions(results) {
-  document.getElementById('regions-summary').textContent = `Globally consistent across ${results.length} regions.`;
+  document.getElementById('regions-summary').textContent = `Settled across ${results.length} venues.`;
   const rows = document.getElementById('regions-rows');
   rows.innerHTML = '';
   for (const r of results) {
     const tr = document.createElement('tr');
-    tr.innerHTML = `<td>${r.region}</td><td>${r.latencyMs}ms</td><td class="${r.lagged ? 'warn' : 'good'}">${r.lagged ? 'LAGGED, then CONSISTENT' : 'CONSISTENT'}</td>`;
+    tr.innerHTML = `<td>${r.region}</td><td>${r.latencyMs}ms</td><td class="${r.lagged ? 'warn' : 'good'}">${r.lagged ? 'LAGGED, then CONFIRMED' : 'CONFIRMED'}</td>`;
     rows.appendChild(tr);
   }
+}
+
+function renderFixMessage(line) {
+  const outbound = line.includes('] -> ');
+  const inbound = line.includes('] <- ');
+  if (!outbound && !inbound) return;
+  const raw = line.split(outbound ? '] -> ' : '] <- ')[1];
+  const list = document.getElementById('fix-list');
+  if (list.querySelector('.empty-note')) list.innerHTML = '';
+  const div = document.createElement('div');
+  div.className = 'fix-msg';
+  div.innerHTML = `<span class="fix-dir ${outbound ? 'out' : 'in'}">${outbound ? 'OUT' : 'IN'}</span><span class="fix-time">${new Date().toLocaleTimeString()}</span><span>${raw}</span>`;
+  list.appendChild(div);
+  list.scrollTop = list.scrollHeight;
 }
 
 async function renderStatus() {
@@ -162,8 +219,8 @@ async function renderFullChain() {
 
 async function refreshState() {
   const state = await window.quorum.getState();
-  switchBtn.setAttribute('aria-pressed', String(state.value));
-  switchValue.textContent = state.value ? 'ON' : 'OFF';
+  renderPosition(state.position);
+  renderTicker(state.symbol, state.price);
   renderClusterRows(state.clusterStatus);
   document.getElementById('cfg-agent-count').value = String(state.committeeConfig.agentCount);
   document.getElementById('cfg-fault-tolerance').value = String(state.committeeConfig.faultTolerance);
@@ -183,12 +240,11 @@ async function refreshState() {
 switchBtn.addEventListener('click', async () => {
   switchBtn.disabled = true;
   resetStages();
-  switchStatus.textContent = 'Initiating distributed state transition…';
+  switchStatus.textContent = 'Submitting order…';
   const result = await window.quorum.toggle();
   if (result.ok) {
-    switchValue.textContent = result.value ? 'ON' : 'OFF';
-    switchBtn.setAttribute('aria-pressed', String(result.value));
-    switchStatus.textContent = `Committed to ledger block #${result.block.index} in ${result.durationMs}ms (${formatUsd(result.costUsd)} est. cost).`;
+    renderPosition(result.position);
+    switchStatus.textContent = `Filled @ $${result.fillPrice.toFixed(2)}, blotter #${result.block.index}, ${result.durationMs}ms (${formatUsd(result.costUsd)} est. fees).`;
     renderLedgerBlock(result.block);
     startCooldown(result.cooldownMs);
     renderStatus();
@@ -196,8 +252,8 @@ switchBtn.addEventListener('click', async () => {
     startCooldown(result.remainingMs);
   } else {
     switchStatus.textContent = result.aborted
-      ? 'Committee did not reach quorum. State unchanged.'
-      : `Transition failed: ${result.error}`;
+      ? 'Risk committee did not reach quorum. Position unchanged.'
+      : `Order failed: ${result.error}`;
     updateSwitchInteractivity();
     renderStatus();
   }
@@ -220,13 +276,16 @@ window.quorum.onProgress(({ stage, status, detail }) => {
 });
 
 window.quorum.onLog((line) => {
-  const cls = /LEADER|RATIFIED|committed|acknowledged|approved/i.test(line)
+  const cls = /LEADER|RATIFIED|committed|confirmed|cleared|opened LONG|closed position/i.test(line)
     ? 'good'
-    : /dropped|REJECTED|not the leader|lagging|more information/i.test(line)
+    : /dropped|REJECTED|not the leader|lagging|manual review/i.test(line)
       ? 'warn'
       : '';
   appendLog(line, cls);
+  if (line.startsWith('[fix]')) renderFixMessage(line);
 });
+
+window.quorum.onTick(({ symbol, price }) => renderTicker(symbol, price));
 
 document.querySelectorAll('.tab').forEach((tab) => {
   tab.addEventListener('click', () => {
