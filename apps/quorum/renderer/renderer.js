@@ -7,6 +7,9 @@ const leaderPill = document.getElementById('leader-pill');
 const auditLog = document.getElementById('audit-log');
 const clusterRows = document.getElementById('cluster-rows');
 
+let cooldownTimer = null;
+let tosAccepted = false;
+
 function appendLog(text, cls = '') {
   const line = document.createElement('div');
   line.className = `line ${cls}`.trim();
@@ -25,6 +28,34 @@ function setStage(stage, status) {
 
 function resetStages() {
   document.querySelectorAll('.stage').forEach((el) => el.classList.remove('active', 'done', 'failed'));
+}
+
+function formatUsd(n) {
+  return `$${n.toFixed(8)}`;
+}
+
+function updateSwitchInteractivity() {
+  const cooldownActive = !!cooldownTimer;
+  switchBtn.disabled = !tosAccepted || cooldownActive;
+}
+
+function startCooldown(remainingMs) {
+  clearInterval(cooldownTimer);
+  let remaining = remainingMs;
+  const tick = () => {
+    if (remaining <= 0) {
+      clearInterval(cooldownTimer);
+      cooldownTimer = null;
+      switchStatus.textContent = 'Ready.';
+      updateSwitchInteractivity();
+      return;
+    }
+    switchStatus.textContent = `Cooldown: ${Math.ceil(remaining / 1000)}s remaining (state-oscillation prevention, ref INC-2024-0417)`;
+    remaining -= 1000;
+  };
+  cooldownTimer = setInterval(tick, 1000);
+  tick();
+  updateSwitchInteractivity();
 }
 
 function renderClusterRows(status) {
@@ -47,6 +78,11 @@ function renderCompiler(detail) {
   document.getElementById('c-vm').textContent = JSON.stringify(detail.vmResult, null, 2);
 }
 
+function renderReview(detail) {
+  document.getElementById('review-summary').textContent =
+    `${detail.crId} — approved by ${detail.approver} after ${detail.attempts} submission${detail.attempts === 1 ? '' : 's'}`;
+}
+
 function renderCommittee(detail) {
   document.getElementById('committee-summary').textContent =
     `${detail.yesCount}/${detail.votes.length} YES (required ${detail.required}) — ${detail.passed ? 'RATIFIED' : 'REJECTED'}`;
@@ -57,6 +93,47 @@ function renderCommittee(detail) {
     const cls = v.vote === 'YES' ? 'good' : v.vote === 'NO' ? 'bad' : 'warn';
     tr.innerHTML = `<td>${v.agent}</td><td class="${cls}">${v.vote}</td><td>${v.latencyMs}ms</td>`;
     rows.appendChild(tr);
+  }
+}
+
+function renderRegions(results) {
+  document.getElementById('regions-summary').textContent = `Globally consistent across ${results.length} regions.`;
+  const rows = document.getElementById('regions-rows');
+  rows.innerHTML = '';
+  for (const r of results) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td>${r.region}</td><td>${r.latencyMs}ms</td><td class="${r.lagged ? 'warn' : 'good'}">${r.lagged ? 'LAGGED, then CONSISTENT' : 'CONSISTENT'}</td>`;
+    rows.appendChild(tr);
+  }
+}
+
+async function renderStatus() {
+  const status = await window.quorum.getStatus();
+  const kpiRow = document.getElementById('kpi-row');
+  kpiRow.innerHTML = '';
+  const tiles = [
+    ['Total toggles', String(status.totalToggles)],
+    ['Total spend', formatUsd(status.totalCostUsd)],
+    ['p50 latency', `${status.p50Ms}ms`],
+    ['p99 latency', `${status.p99Ms}ms`],
+  ];
+  for (const [label, value] of tiles) {
+    const div = document.createElement('div');
+    div.className = 'kpi-tile';
+    div.innerHTML = `<div class="kpi-label">${label}</div><div class="kpi-value">${value}</div>`;
+    kpiRow.appendChild(div);
+  }
+  const list = document.getElementById('incident-list');
+  list.innerHTML = '';
+  if (!status.incidents.length) {
+    list.innerHTML = '<div class="empty-note">No incidents recorded. This is not necessarily good news.</div>';
+    return;
+  }
+  for (const inc of status.incidents) {
+    const div = document.createElement('div');
+    div.className = 'incident';
+    div.innerHTML = `<span class="sev sev-${inc.severity}">${inc.severity}</span><span class="incident-time">${new Date(inc.timestamp).toLocaleTimeString()}</span><span>${inc.text}</span>`;
+    list.appendChild(div);
   }
 }
 
@@ -90,6 +167,16 @@ async function refreshState() {
   renderClusterRows(state.clusterStatus);
   document.getElementById('cfg-agent-count').value = String(state.committeeConfig.agentCount);
   document.getElementById('cfg-fault-tolerance').value = String(state.committeeConfig.faultTolerance);
+
+  tosAccepted = state.settings.tosAccepted;
+  document.getElementById('tos-modal').classList.toggle('hidden', tosAccepted);
+
+  if (state.cooldownRemainingMs > 0 && !cooldownTimer) {
+    startCooldown(state.cooldownRemainingMs);
+  } else if (!cooldownTimer) {
+    switchStatus.textContent = 'Ready.';
+    updateSwitchInteractivity();
+  }
   return state;
 }
 
@@ -98,16 +185,21 @@ switchBtn.addEventListener('click', async () => {
   resetStages();
   switchStatus.textContent = 'Initiating distributed state transition…';
   const result = await window.quorum.toggle();
-  switchBtn.disabled = false;
   if (result.ok) {
     switchValue.textContent = result.value ? 'ON' : 'OFF';
     switchBtn.setAttribute('aria-pressed', String(result.value));
-    switchStatus.textContent = `Committed to ledger block #${result.block.index}.`;
+    switchStatus.textContent = `Committed to ledger block #${result.block.index} in ${result.durationMs}ms (${formatUsd(result.costUsd)} est. cost).`;
     renderLedgerBlock(result.block);
+    startCooldown(result.cooldownMs);
+    renderStatus();
+  } else if (result.cooldown) {
+    startCooldown(result.remainingMs);
   } else {
     switchStatus.textContent = result.aborted
       ? 'Committee did not reach quorum. State unchanged.'
       : `Transition failed: ${result.error}`;
+    updateSwitchInteractivity();
+    renderStatus();
   }
   refreshState();
 });
@@ -116,17 +208,23 @@ window.quorum.onProgress(({ stage, status, detail }) => {
   if (status === 'started') setStage(stage, 'active');
   if (status === 'done') {
     setStage(stage, 'done');
+    if (stage === 'review') renderReview(detail);
     if (stage === 'consensus') refreshState();
     if (stage === 'compiler') renderCompiler(detail);
     if (stage === 'committee') {
       renderCommittee(detail);
       if (!detail.passed) setStage('committee', 'failed');
     }
+    if (stage === 'replication') renderRegions(detail);
   }
 });
 
 window.quorum.onLog((line) => {
-  const cls = /LEADER|RATIFIED|committed/i.test(line) ? 'good' : /dropped|REJECTED|not the leader/i.test(line) ? 'warn' : '';
+  const cls = /LEADER|RATIFIED|committed|acknowledged|approved/i.test(line)
+    ? 'good'
+    : /dropped|REJECTED|not the leader|lagging|more information/i.test(line)
+      ? 'warn'
+      : '';
   appendLog(line, cls);
 });
 
@@ -136,6 +234,7 @@ document.querySelectorAll('.tab').forEach((tab) => {
     document.querySelectorAll('.tab-body').forEach((b) => b.classList.add('hidden'));
     tab.classList.add('active');
     document.getElementById(`tab-${tab.dataset.tab}`).classList.remove('hidden');
+    if (tab.dataset.tab === 'status') renderStatus();
   });
 });
 
@@ -160,9 +259,31 @@ document.getElementById('verify-btn').addEventListener('click', async () => {
   el.style.color = result.valid ? 'var(--good)' : 'var(--bad)';
 });
 
+// Terms of Service: the checkbox and accept button stay disabled until the
+// agreement has actually been scrolled to its end.
+const tosBody = document.getElementById('tos-body');
+const tosCheckbox = document.getElementById('tos-checkbox');
+const tosAccept = document.getElementById('tos-accept');
+function checkTosScroll() {
+  const scrolledToEnd = tosBody.scrollTop + tosBody.clientHeight >= tosBody.scrollHeight - 4;
+  if (scrolledToEnd) tosCheckbox.disabled = false;
+}
+tosBody.addEventListener('scroll', checkTosScroll);
+tosCheckbox.addEventListener('change', () => {
+  tosAccept.disabled = !tosCheckbox.checked;
+});
+tosAccept.addEventListener('click', async () => {
+  await window.quorum.acceptTos();
+  tosAccepted = true;
+  document.getElementById('tos-modal').classList.add('hidden');
+  appendLog('[client] Terms of Service accepted.');
+  updateSwitchInteractivity();
+});
+
 (async () => {
   appendLog('[client] Quorum initializing…');
   await refreshState();
   await renderFullChain();
+  checkTosScroll();
   appendLog('[client] ready.');
 })();

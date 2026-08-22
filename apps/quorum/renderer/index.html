@@ -23,17 +23,19 @@
   <main>
     <section class="switch-panel">
       <div class="stage-indicators" id="stage-indicators">
+        <div class="stage" data-stage="review"><span class="dot"></span>Change Review</div>
         <div class="stage" data-stage="consensus"><span class="dot"></span>Consensus</div>
         <div class="stage" data-stage="compiler"><span class="dot"></span>Compiler</div>
         <div class="stage" data-stage="committee"><span class="dot"></span>Committee</div>
         <div class="stage" data-stage="ledger"><span class="dot"></span>Ledger</div>
+        <div class="stage" data-stage="replication"><span class="dot"></span>Replication</div>
       </div>
 
-      <button class="switch" id="switch-btn" aria-pressed="false">
+      <button class="switch" id="switch-btn" aria-pressed="false" disabled>
         <span class="switch-track"><span class="switch-thumb"></span></span>
       </button>
       <div class="switch-label">SYSTEM STATE: <span id="switch-value">—</span></div>
-      <div class="switch-status" id="switch-status">Ready.</div>
+      <div class="switch-status" id="switch-status">Loading…</div>
     </section>
 
     <section class="detail-panel">
@@ -42,6 +44,8 @@
         <button class="tab" data-tab="compiler">Compiler</button>
         <button class="tab" data-tab="committee">Committee</button>
         <button class="tab" data-tab="ledger">Ledger</button>
+        <button class="tab" data-tab="regions">Regions</button>
+        <button class="tab" data-tab="status">Status</button>
       </div>
 
       <div class="tab-body" id="tab-cluster">
@@ -63,6 +67,7 @@
       </div>
 
       <div class="tab-body hidden" id="tab-committee">
+        <div class="section-summary" id="review-summary">No change request filed yet.</div>
         <div class="committee-summary" id="committee-summary">No vote yet.</div>
         <table class="node-table">
           <thead><tr><th>Agent</th><th>Vote</th><th>Latency</th></tr></thead>
@@ -76,6 +81,20 @@
           <span id="verify-result"></span>
         </div>
         <div class="ledger-chain" id="ledger-chain"></div>
+      </div>
+
+      <div class="tab-body hidden" id="tab-regions">
+        <div class="section-summary" id="regions-summary">No replication yet.</div>
+        <table class="node-table">
+          <thead><tr><th>Region</th><th>Latency</th><th>Status</th></tr></thead>
+          <tbody id="regions-rows"></tbody>
+        </table>
+      </div>
+
+      <div class="tab-body hidden" id="tab-status">
+        <div class="kpi-row" id="kpi-row"></div>
+        <h3 class="incidents-heading">Incident Log</h3>
+        <div class="incident-list" id="incident-list"><div class="empty-note">No incidents recorded. This is not necessarily good news.</div></div>
       </div>
     </section>
   </main>
@@ -106,6 +125,34 @@
       <div class="modal-actions">
         <button id="cfg-cancel">Cancel</button>
         <button id="cfg-apply" class="primary">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal hidden" id="tos-modal">
+    <div class="modal-card tos-card">
+      <h2>Quorum Enterprise Toggle Platform — Terms of Service</h2>
+      <p class="modal-note">Please scroll to the end of the Agreement to enable acceptance.</p>
+      <div class="tos-body" id="tos-body">
+        <p><strong>1. Definitions.</strong> "State" means a value of type Boolean, being either <code>true</code> or <code>false</code>, and no other value, at any given time. "Licensee" means the person clicking the Switch. "The Switch" means the Switch.</p>
+        <p><strong>2. Grant of License.</strong> Subject to the terms herein, Licensor grants Licensee a non-exclusive, non-transferable, revocable license to observe and, subject to Section 5 (Change Management), request changes to the State, for personal, non-commercial, non-load-bearing use only.</p>
+        <p><strong>3. No Warranty of Usefulness.</strong> THE SWITCH IS PROVIDED "AS IS," WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO ANY WARRANTY THAT THE STATE WILL BE OF ANY USE TO LICENSEE, NOW OR AT ANY TIME IN THE FUTURE, TO ANYONE.</p>
+        <p><strong>4. Consensus Requirement.</strong> Licensee acknowledges that no change to the State shall take effect unless and until a majority of the Raft cluster's nodes, whose identities are not disclosed to Licensee and which Licensee has no ability to audit, select, or remove, agree that such change should occur.</p>
+        <p><strong>5. Change Management.</strong> Every proposed change to the State constitutes a "Change" under this Agreement and must be filed with, and approved by, the Change Advisory Board prior to submission to the Raft cluster described in Section 4. The Change Advisory Board may, in its sole discretion, request additional information and decline to approve a Change on its first, second, or any subsequent review, without obligation to state a reason, although it will generally invent one.</p>
+        <p><strong>6. Committee Ratification.</strong> Following consensus and compilation, the computed result shall be submitted to a ratification committee operating under a Byzantine fault-tolerant voting protocol. Licensee acknowledges that up to <code>f</code> committee members may act dishonestly, incompetently, or simply have a bad day, and that this is an accepted and modeled cost of doing business.</p>
+        <p><strong>7. Compiler Warranty.</strong> Licensor warrants that the compiler will correctly fold <code>TOGGLE(x)</code> to <code>!x</code> at compile time. Licensor makes no warranty regarding the usefulness of having done so.</p>
+        <p><strong>8. Ledger and Auditability.</strong> Every State transition, and every rejected attempt at one, shall be permanently recorded in a cryptographically hash-chained ledger. This ledger cannot be edited, redacted, or forgotten, including by Licensee, including if Licensee comes to regret a particular toggle.</p>
+        <p><strong>9. Multi-Region Replication.</strong> Following ledger commitment, the State shall be propagated to three (3) geographically distributed simulated regions before being considered "globally consistent." Licensee acknowledges that, for a brief and clearly indicated interval, different parts of the application may disagree about the State, and that this is called "eventual consistency" and is considered a feature.</p>
+        <p><strong>10. Cooldown Period.</strong> Following a successful State transition, the Switch shall enter a mandatory cooldown period during which further transitions are not permitted, in order to prevent State-oscillation incidents of the type described in the postmortem for INC-2024-0417 (a document that does not exist, but whose non-existence Licensee agrees not to investigate).</p>
+        <p><strong>11. Fees.</strong> Licensor may, at its sole discretion, display a running estimate of the compute cost incurred by Licensee's use of the Switch. No actual currency changes hands under this Agreement. Licensee agrees not to feel good or bad about the number shown.</p>
+        <p><strong>12. Incidents.</strong> Any dissenting committee vote, resubmitted change request, or lagging region encountered during an otherwise successful operation shall be logged as an "incident" of an appropriate severity, for Licensee's ongoing situational awareness regarding the operational health of a light switch.</p>
+        <p><strong>13. Limitation of Liability.</strong> IN NO EVENT SHALL LICENSOR BE LIABLE FOR ANY DAMAGES WHATSOEVER ARISING OUT OF THE USE OF OR INABILITY TO USE THE SWITCH, INCLUDING WITHOUT LIMITATION THE STATE BEING, AT ANY GIVEN MOMENT, EITHER ON OR OFF.</p>
+        <p><strong>14. Governing Law.</strong> This Agreement shall be governed by whichever laws would find this Agreement most amusing.</p>
+        <p><strong>15. Entire Agreement.</strong> This Agreement, together with any modal dialogs Licensor may introduce in future versions, constitutes the entire agreement between the parties regarding one (1) boolean. By clicking "I Have Read and Agree" below, Licensee represents that they have, in fact, read all of the above, and did not just scroll to the bottom.</p>
+      </div>
+      <div class="modal-actions">
+        <label class="tos-checkbox"><input type="checkbox" id="tos-checkbox" disabled /> I have read and agree to the Terms of Service</label>
+        <button id="tos-accept" class="primary" disabled>I Have Read and Agree</button>
       </div>
     </div>
   </div>
