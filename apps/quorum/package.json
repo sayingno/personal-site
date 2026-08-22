@@ -1,0 +1,39 @@
+{
+  "name": "quorum",
+  "productName": "Quorum",
+  "version": "1.0.0",
+  "description": "Enterprise-grade distributed state management for a single boolean.",
+  "main": "main.js",
+  "author": "sayingno",
+  "license": "MIT",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder"
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.sayingno.quorum",
+    "productName": "Quorum",
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "renderer/**/*"
+    ],
+    "linux": {
+      "target": ["AppImage", "deb"],
+      "category": "Utility"
+    },
+    "mac": {
+      "target": ["dmg"],
+      "category": "public.app-category.utilities"
+    },
+    "win": {
+      "target": ["nsis"]
+    }
+  }
+}

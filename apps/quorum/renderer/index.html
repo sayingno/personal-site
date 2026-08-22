@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Quorum</title>
+<link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark">◆</span>
+      <div>
+        <h1>Quorum</h1>
+        <p class="tagline">Enterprise-grade distributed state management for a single boolean.</p>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="pill" id="leader-pill">leader: —</div>
+      <button class="icon-btn" id="settings-btn" title="Cluster settings">⚙</button>
+    </div>
+  </header>
+
+  <main>
+    <section class="switch-panel">
+      <div class="stage-indicators" id="stage-indicators">
+        <div class="stage" data-stage="consensus"><span class="dot"></span>Consensus</div>
+        <div class="stage" data-stage="compiler"><span class="dot"></span>Compiler</div>
+        <div class="stage" data-stage="committee"><span class="dot"></span>Committee</div>
+        <div class="stage" data-stage="ledger"><span class="dot"></span>Ledger</div>
+      </div>
+
+      <button class="switch" id="switch-btn" aria-pressed="false">
+        <span class="switch-track"><span class="switch-thumb"></span></span>
+      </button>
+      <div class="switch-label">SYSTEM STATE: <span id="switch-value">—</span></div>
+      <div class="switch-status" id="switch-status">Ready.</div>
+    </section>
+
+    <section class="detail-panel">
+      <div class="tabs" id="tabs">
+        <button class="tab active" data-tab="cluster">Cluster</button>
+        <button class="tab" data-tab="compiler">Compiler</button>
+        <button class="tab" data-tab="committee">Committee</button>
+        <button class="tab" data-tab="ledger">Ledger</button>
+      </div>
+
+      <div class="tab-body" id="tab-cluster">
+        <table class="node-table">
+          <thead><tr><th>Node</th><th>Role</th><th>Term</th><th>Leader</th></tr></thead>
+          <tbody id="cluster-rows"></tbody>
+        </table>
+      </div>
+
+      <div class="tab-body hidden" id="tab-compiler">
+        <div class="compiler-grid">
+          <div><h3>Source</h3><pre id="c-source">—</pre></div>
+          <div><h3>Tokens</h3><pre id="c-tokens">—</pre></div>
+          <div><h3>AST</h3><pre id="c-ast">—</pre></div>
+          <div><h3>Optimized AST</h3><pre id="c-optast">—</pre></div>
+          <div><h3>Bytecode</h3><pre id="c-bytecode">—</pre></div>
+          <div><h3>VM output</h3><pre id="c-vm">—</pre></div>
+        </div>
+      </div>
+
+      <div class="tab-body hidden" id="tab-committee">
+        <div class="committee-summary" id="committee-summary">No vote yet.</div>
+        <table class="node-table">
+          <thead><tr><th>Agent</th><th>Vote</th><th>Latency</th></tr></thead>
+          <tbody id="committee-rows"></tbody>
+        </table>
+      </div>
+
+      <div class="tab-body hidden" id="tab-ledger">
+        <div class="ledger-toolbar">
+          <button id="verify-btn">Verify chain integrity</button>
+          <span id="verify-result"></span>
+        </div>
+        <div class="ledger-chain" id="ledger-chain"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="audit-log">
+    <div class="audit-log-header">Audit Log</div>
+    <div class="audit-log-body" id="audit-log"></div>
+  </footer>
+
+  <div class="modal hidden" id="settings-modal">
+    <div class="modal-card">
+      <h2>Cluster Configuration</h2>
+      <label>Committee size
+        <select id="cfg-agent-count">
+          <option value="3">3</option>
+          <option value="5" selected>5</option>
+          <option value="7">7</option>
+        </select>
+      </label>
+      <label>Byzantine fault tolerance (f)
+        <select id="cfg-fault-tolerance">
+          <option value="1" selected>1</option>
+          <option value="2">2</option>
+          <option value="3">3</option>
+        </select>
+      </label>
+      <p class="modal-note">Raft cluster topology (5 nodes) is fixed for the lifetime of the process, consistent with production consensus deployment practice. Restart Quorum to change it.</p>
+      <div class="modal-actions">
+        <button id="cfg-cancel">Cancel</button>
+        <button id="cfg-apply" class="primary">Apply</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="renderer.js"></script>
+</body>
+</html>
