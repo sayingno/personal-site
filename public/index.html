@@ -137,6 +137,47 @@
       padding: 44px 24px 90px;
     }
 
+    main.tool-view {
+      max-width: 1500px;
+    }
+
+    .tool-intro {
+      display: flex;
+      align-items: end;
+      justify-content: space-between;
+      gap: 24px;
+      margin-bottom: 20px;
+    }
+
+    .tool-intro p {
+      color: var(--muted);
+      margin: 10px 0 0;
+      max-width: 720px;
+    }
+
+    .tool-open {
+      display: inline-flex;
+      align-items: center;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .tool-shell {
+      overflow: hidden;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: 0 16px 45px var(--shadow);
+    }
+
+    .tool-frame {
+      display: block;
+      width: 100%;
+      height: max(720px, calc(100vh - 190px));
+      border: 0;
+      background: #fff;
+    }
+
     .hero {
       padding: 24px 0 34px;
       border-bottom: 1px solid var(--border);
@@ -507,6 +548,8 @@
       .editor-paper { margin: 12px; padding: 22px 18px; }
       .editor-paper #post-title { font-size: 34px; }
       .editor-paper #post-content { font-size: 18px; }
+      .tool-intro { align-items: flex-start; flex-direction: column; }
+      .tool-frame { height: 75vh; min-height: 640px; }
     }
   </style>
 </head>
@@ -522,6 +565,7 @@
           <a class="earnings-nav" href="/earnings">Earnings</a>
           <button data-route="/recaps" id="nav-recaps">Recaps</button>
           <button data-route="/setup-study" id="nav-setup">Setup Study</button>
+          <button data-route="/dax-explorer" id="nav-dax">DAX Explorer</button>
           <button data-route="/about" id="nav-about">About</button>
         </nav>
         <div class="header-actions">
@@ -747,6 +791,7 @@
       if (path === "/trade") return { name: "trade" };
       if (path === "/recaps") return { name: "recaps" };
       if (path === "/setup-study") return { name: "setup" };
+      if (path === "/dax-explorer") return { name: "dax" };
       if (path === "/about") return { name: "about" };
       if (path.startsWith("/post/")) return { name: "post", id: path.split("/")[2] };
       return { name: "home" };
@@ -820,6 +865,7 @@
         trade: "nav-trade",
         recaps: "nav-recaps",
         setup: "nav-setup",
+        dax: "nav-dax",
         about: "nav-about",
       };
 
@@ -965,6 +1011,33 @@
       document.getElementById("edit-about")?.addEventListener("click", openAboutEditor);
     }
 
+    function renderDaxExplorer() {
+      activateNav("dax");
+      const appUrl = "https://sayingno-intraday-tool-dax-analog-explorerapp-eoko37.streamlit.app/";
+
+      main.innerHTML = `
+        <section aria-labelledby="dax-explorer-title">
+          <div class="tool-intro">
+            <div>
+              <div class="eyebrow">Interactive research tool</div>
+              <h2 id="dax-explorer-title">DAX Analog Day Explorer</h2>
+              <p>Compare the current DAX session with historically similar trading days and explore the outcomes that followed.</p>
+            </div>
+            <a class="ghost-btn tool-open" href="${appUrl}" target="_blank" rel="noopener noreferrer">Open full screen ↗</a>
+          </div>
+          <div class="tool-shell">
+            <iframe
+              class="tool-frame"
+              src="${appUrl}?embed=true&embed_options=hide_loading_screen"
+              title="DAX Analog Day Explorer"
+              loading="eager"
+              allow="clipboard-read; clipboard-write"
+            ></iframe>
+          </div>
+        </section>
+      `;
+    }
+
     async function renderAdmin() {
       activateNav("");
       await loadAdmin();
@@ -1001,6 +1074,7 @@
 
     async function render() {
       const route = getRoute();
+      main.classList.toggle("tool-view", route.name === "dax");
       updateAdminUi();
 
       try {
@@ -1009,6 +1083,7 @@
         if (route.name === "trade") return await renderList("trade", "trade", "Trade Ideas", "Research");
         if (route.name === "recaps") return await renderList("recaps", "recap", "Recaps", "Review");
         if (route.name === "setup") return await renderList("setup", "setup", "Setup Study", "Projects");
+        if (route.name === "dax") return renderDaxExplorer();
         if (route.name === "about") return await renderAbout();
         if (route.name === "admin") return await renderAdmin();
         if (route.name === "post") return await renderPost(route.id);
