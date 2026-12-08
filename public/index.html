@@ -79,7 +79,7 @@
       flex-wrap: wrap;
     }
 
-    nav button, .ghost-btn, .primary-btn, .danger-btn {
+    nav .earnings-nav, nav button, .ghost-btn, .primary-btn, .danger-btn {
       border: 0;
       border-radius: 9px;
       padding: 7px 12px;
@@ -90,12 +90,13 @@
       line-height: 1;
     }
 
-    nav button {
+    nav .earnings-nav {text-decoration:none;}
+    nav .earnings-nav, nav button {
       background: transparent;
       color: var(--muted);
     }
 
-    nav button:hover, nav button.active {
+    nav .earnings-nav:hover, nav button:hover, nav button.active {
       background: var(--text);
       color: #fff;
     }
@@ -518,6 +519,7 @@
           <button data-route="/" id="nav-home">Home</button>
           <button data-route="/blog" id="nav-blog">Blog</button>
           <button data-route="/trade" id="nav-trade">Trade Ideas</button>
+          <a class="earnings-nav" href="/earnings">Earnings</a>
           <button data-route="/recaps" id="nav-recaps">Recaps</button>
           <button data-route="/setup-study" id="nav-setup">Setup Study</button>
           <button data-route="/about" id="nav-about">About</button>

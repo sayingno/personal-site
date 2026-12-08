@@ -1,3 +1,4 @@
+import {serveEarnings} from "../../server/earnings.js";
 function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
     status,
@@ -194,6 +195,12 @@ export async function onRequest(context) {
   }
 
   try {
+    if (path.length === 1 && path[0] === "earnings-ledger") {
+      if (!(await isAdmin(request, env))) {
+        return Response.json({message: "Sign in with Admin on the homepage, then return to Earnings."}, {status: 401, headers: {"Cache-Control": "no-store"}});
+      }
+      return serveEarnings(request, env);
+    }
     await ensureSchema(env);
 
     if (method === "GET" && path[0] === "me") {
