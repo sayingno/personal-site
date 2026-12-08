@@ -79,7 +79,7 @@
       flex-wrap: wrap;
     }
 
-    nav .earnings-nav, nav button, .ghost-btn, .primary-btn, .danger-btn {
+    nav button, .ghost-btn, .primary-btn, .danger-btn {
       border: 0;
       border-radius: 9px;
       padding: 7px 12px;
@@ -90,13 +90,12 @@
       line-height: 1;
     }
 
-    nav .earnings-nav {text-decoration:none;}
-    nav .earnings-nav, nav button {
+    nav button {
       background: transparent;
       color: var(--muted);
     }
 
-    nav .earnings-nav:hover, nav button:hover, nav button.active {
+    nav button:hover, nav button.active {
       background: var(--text);
       color: #fff;
     }
@@ -562,7 +561,7 @@
           <button data-route="/" id="nav-home">Home</button>
           <button data-route="/blog" id="nav-blog">Blog</button>
           <button data-route="/trade" id="nav-trade">Trade Ideas</button>
-          <a class="earnings-nav" href="/earnings">Earnings</a>
+          <button type="button" id="nav-earnings">Earnings</button>
           <button data-route="/recaps" id="nav-recaps">Recaps</button>
           <button data-route="/setup-study" id="nav-setup">Setup Study</button>
           <button data-route="/dax-explorer" id="nav-dax">DAX Explorer</button>
@@ -1231,6 +1230,8 @@
     });
 
     document.getElementById("brand").addEventListener("click", () => go("/"));
+
+    document.getElementById("nav-earnings").addEventListener("click", () => window.location.assign("/earnings"));
 
     document.querySelectorAll("nav button[data-route]").forEach((button) => {
       button.addEventListener("click", () => go(button.dataset.route));
